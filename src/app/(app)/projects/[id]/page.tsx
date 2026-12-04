@@ -3,6 +3,11 @@ import { desc, eq } from "drizzle-orm";
 import { db, clients, projectTypes, milestones, deliverables, contracts, projectMembers, users, roles, activity, PERMISSIONS, PERMISSION_LABELS } from "@/db";
 import { requireProject } from "@/lib/auth";
 import { SECTION_LABEL } from "@/lib/templates";
+import { aiConfigured } from "@/lib/ai";
+import { ContractPanel } from "@/components/ContractPanel";
+import { LogisticsPanel } from "@/components/LogisticsPanel";
+import { IntakePanel } from "@/components/IntakePanel";
+import { EmailsPanel } from "@/components/EmailsPanel";
 import { removeProjectMember, saveProjectMember, setMilestoneDate, setStage, toggleMilestone } from "../actions";
 
 const STAGES = ["setup", "pre", "production", "post", "delivered", "closed"] as const;
@@ -16,7 +21,7 @@ function fmt(d: string | null) {
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = (typeof sp.tab === "string" ? sp.tab : "pre") as "pre" | "production" | "post" | "team" | "activity";
+  const tab = (typeof sp.tab === "string" ? sp.tab : "pre") as "pre" | "logistics" | "production" | "post" | "emails" | "team" | "activity";
   const { user, project, perms } = await requireProject(id);
   const canEdit = perms.has("edit_project");
 
@@ -35,8 +40,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const pct = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0;
   const userName = (uid: string | null) => allUsers.find((u) => u.id === uid)?.name ?? "";
   const tabs = [
-    { key: "pre", label: SECTION_LABEL.pre }, { key: "production", label: SECTION_LABEL.production }, { key: "post", label: SECTION_LABEL.post },
-    { key: "team", label: "Team and access" }, { key: "activity", label: "Activity" },
+    { key: "pre", label: SECTION_LABEL.pre }, { key: "logistics", label: "Shoot days, locations, crew" }, { key: "production", label: SECTION_LABEL.production }, { key: "post", label: SECTION_LABEL.post },
+    { key: "emails", label: "Emails" }, { key: "team", label: "Team and access" }, { key: "activity", label: "Activity" },
   ];
 
   return (
@@ -48,6 +53,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <p className="muted">{client?.name ?? "No client"} · {type?.name ?? "No type"} · first shoot {fmt(project.firstShootDate) || "not set"}</p>
         </div>
         <form action={setStage.bind(null, id)} className="flex items-center gap-2">
+          <Link href={`/projects/${id}/callsheet`} className="btn-secondary">Call sheet</Link>
           <select name="stage" defaultValue={project.stage} className="input w-auto" disabled={!canEdit}>
             {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
           </select>
@@ -69,6 +75,11 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <Link key={t.key} href={`?tab=${t.key}`} className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm ${tab === t.key ? "border-red-700 font-medium text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"}`}>{t.label}</Link>
         ))}
       </nav>
+
+      {tab === "pre" && (
+        <ContractPanel projectId={id} list={cons} canEdit={canEdit} aiReady={aiConfigured()}
+          defaults={{ includedRevisions: project.includedRevisions, dueDate: project.dueDate, firstShootDate: project.firstShootDate, deliverables: dels.map((d) => d.name), ndaRequired: !!project.details.ndaRequired, overnight: !!project.details.overnight }} />
+      )}
 
       {(tab === "pre" || tab === "production" || tab === "post") && (
         <section className="card">
@@ -93,6 +104,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </ul>
         </section>
       )}
+
+      {tab === "pre" && <IntakePanel projectId={id} clientId={project.clientId} details={project.details} canEdit={canEdit} canSend={perms.has("send_client_emails")} />}
+
+      {tab === "emails" && <EmailsPanel projectId={id} canSend={perms.has("send_client_emails")} />}
+
+      {tab === "logistics" && <LogisticsPanel projectId={id} companyId={user.companyId} canEdit={canEdit} />}
 
       {tab === "team" && (
         <section className="space-y-4">

@@ -155,6 +155,10 @@ export type ProjectDetails = {
   overnight?: boolean;
   shootDays?: number;
   notes?: string;
+  /** The top 3 concepts sent to the client with the intake form. */
+  concepts?: { title: string; summary: string }[];
+  /** Shoot dates the client may pick from (from the production calendar). */
+  availableDates?: string[];
 };
 
 export const projects = pgTable("projects", {
