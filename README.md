@@ -25,3 +25,10 @@ Environment: `DATABASE_URL`, `SESSION_SECRET` (long random string), `APP_URL` (p
 `ANTHROPIC_API_KEY` (optional; enables "Read terms with Claude").
 
 Seeded logins use placeholder emails (`brian@redcube.local` etc., password `changeme`). Change them on Team and access before real use.
+
+## Deploying (Netlify)
+
+- Netlify builds every push to `main` (`netlify.toml`: `npm run migrate && npm run build`).
+- Keys set in Netlify (Manage → Keys and secrets): `DATABASE_URL` (Supabase transaction pooler, port 6543), `SESSION_SECRET`, `APP_URL`, `SETUP_CODE`, and later `ANTHROPIC_API_KEY`.
+- Uploaded files go to Netlify Blobs (store `uploads`).
+- First visit to `/setup` creates the workspace and the first admin login (asks for `SETUP_CODE`). Add the rest of the team on the Team page.
