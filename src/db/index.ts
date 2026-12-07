@@ -8,7 +8,8 @@ const globalForDb = globalThis as unknown as { pg?: ReturnType<typeof postgres> 
 const client = globalForDb.pg ?? postgres(url, {
   // Serverless-friendly: functions freeze between requests, so don't hold sockets long
   // (a stale pooled socket hangs until TCP gives up).
-  max: 1, // one connection per function instance; parallel connections to the pooler were hanging
+  max: 1, // one connection per function instance
+  max_pipeline: 1, // Supabase transaction pooler hangs on pipelined queries (Promise.all of selects)
   prepare: false,
   idle_timeout: 5,
   max_lifetime: 60,
