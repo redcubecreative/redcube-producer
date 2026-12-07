@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { readFile } from "node:fs/promises";
+import { readUpload } from "./storage";
 import { db, aiRuns, type ContractTerms } from "@/db";
 
 export const AI_MODEL = "claude-opus-5-5";
@@ -35,7 +35,7 @@ async function logRun(opts: { companyId: string; projectId?: string; userId: str
 /** Reads a signed contract PDF and returns the terms the app enforces. Runs only on a button press. */
 export async function extractContractTerms(filePath: string, ctx: { companyId: string; projectId: string; userId: string }): Promise<ContractTerms> {
   const client = new Anthropic();
-  const pdf = (await readFile(filePath)).toString("base64");
+  const pdf = (await readUpload(filePath)).toString("base64");
   const response = await client.beta.messages.parse({
     model: AI_MODEL,
     max_tokens: 16000,

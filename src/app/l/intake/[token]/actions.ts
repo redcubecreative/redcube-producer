@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, projects, clientContacts, intakeSubmissions, secureLinks, milestones, activity } from "@/db";
 import { findLink } from "@/lib/links";
-import { saveUpload } from "@/app/(app)/projects/actions";
+import { saveUpload } from "@/lib/storage";
 
 const MAX_FILE = 200 * 1024 * 1024;
 

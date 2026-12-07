@@ -3,7 +3,11 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
 const COOKIE = "rc_session";
-const key = () => new TextEncoder().encode(process.env.SESSION_SECRET ?? "dev-only-secret-change-me-in-production-0123456789");
+const key = () => {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is not set");
+  return new TextEncoder().encode(secret ?? "dev-only-secret-change-me-in-production-0123456789");
+};
 
 export async function createSession(userId: string) {
   const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);

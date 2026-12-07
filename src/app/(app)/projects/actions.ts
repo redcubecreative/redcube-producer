@@ -2,9 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { saveUpload } from "@/lib/storage";
 import {
   db, projects, projectTypes, clients, projectMembers, deliverables, milestones, contracts, users, roles, activity,
   PERMISSIONS, type Permission, type ProjectDetails,
@@ -14,15 +12,6 @@ import { buildMilestones } from "@/lib/milestones";
 
 const bool = (fd: FormData, k: string) => fd.get(k) === "on";
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-
-export async function saveUpload(companyId: string, file: File) {
-  const dir = path.join(process.cwd(), "uploads", companyId);
-  await mkdir(dir, { recursive: true });
-  const safe = file.name.replace(/[^\w.\- ]+/g, "_");
-  const p = path.join(dir, `${randomUUID()}-${safe}`);
-  await writeFile(p, Buffer.from(await file.arrayBuffer()));
-  return p;
-}
 
 export async function createProject(fd: FormData) {
   const me = await requirePermission("edit_project");

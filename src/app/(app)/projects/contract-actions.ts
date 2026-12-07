@@ -5,7 +5,7 @@ import { db, contracts, projects, projectTypes, milestones, deliverables, activi
 import { requireProject } from "@/lib/auth";
 import { aiConfigured, extractContractTerms } from "@/lib/ai";
 import { buildMilestones } from "@/lib/milestones";
-import { saveUpload } from "./actions";
+import { saveUpload } from "@/lib/storage";
 
 async function editable(projectId: string) {
   const access = await requireProject(projectId);

@@ -1,47 +1,27 @@
-/* Seeds RedCube's company, team, roles, groups and project types. Run: npx tsx scripts/seed.ts */
+/* Local dev seed: RedCube company with the four team members (password "changeme"). Run: npx tsx scripts/seed.ts
+   Never run against production: use the /setup page there instead. */
 import bcrypt from "bcryptjs";
-import { db, companies, users, roles, userRoles, groups, groupRoles, groupMembers, projectTypes, PERMISSIONS, type Permission } from "../src/db";
-import { BASE_STEPS, DEFAULT_PROJECT_TYPES } from "../src/lib/templates";
+import { db, companies, users, userRoles, groupMembers } from "../src/db";
+import { createCompany } from "../src/lib/bootstrap";
 
 async function main() {
-  const existing = await db.select().from(companies);
-  if (existing.length) { console.log("Already seeded."); process.exit(0); }
-
-  const [co] = await db.insert(companies).values({ name: "RedCube Creative" }).returning();
-
-  const roleDefs: { name: string; description: string; permissions: Permission[] }[] = [
-    { name: "Executive producer", description: "Full access to everything", permissions: [...PERMISSIONS] },
-    { name: "Creative director", description: "Final internal approver for creative and cuts", permissions: ["view_all_projects", "edit_project", "approve_creative", "approve_cuts", "send_client_emails", "edit_budget"] },
-    { name: "Editor", description: "Edits cuts; sees projects they are on", permissions: [] },
-    { name: "Video producer", description: "Sees everything; approves and sends emails", permissions: ["view_all_projects", "send_client_emails"] },
-    { name: "Project manager", description: "Views and tracks all projects", permissions: ["view_all_projects"] },
-    { name: "Director", description: "Project role: directs and approves creative", permissions: ["edit_project", "approve_creative"] },
-    { name: "Producer", description: "Project role: runs logistics, emails and budget", permissions: ["edit_project", "send_client_emails", "edit_budget"] },
-    { name: "Viewer", description: "Can see a project, nothing else", permissions: [] },
-  ];
-  const roleRows = await db.insert(roles).values(roleDefs.map((r) => ({ ...r, companyId: co.id }))).returning();
-  const R = Object.fromEntries(roleRows.map((r) => [r.name, r.id]));
-
+  if ((await db.select().from(companies)).length) { console.log("Already seeded."); process.exit(0); }
+  const { company, admin, roleIds: R, groupIds } = await createCompany({
+    companyName: "RedCube Creative",
+    admin: { name: "Brian", title: "Executive producer", email: "brian@redcube.local", password: "changeme" },
+  });
   const pw = await bcrypt.hash("changeme", 10);
   const team = [
-    { name: "Brian", title: "Executive producer", email: "brian@redcube.local", roles: ["Executive producer"] },
-    { name: "Jonathan", title: "Creative director and editor", email: "jonathan@redcube.local", roles: ["Creative director", "Editor"] },
-    { name: "Christian", title: "Video producer", email: "christian@redcube.local", roles: ["Video producer"] },
-    { name: "Kevin", title: "Project manager", email: "kevin@redcube.local", roles: ["Project manager"] },
+    { name: "Jonathan", title: "Creative director and editor", email: "jonathan@redcube.local", roles: ["Creative director", "Editor"], post: true },
+    { name: "Christian", title: "Video producer", email: "christian@redcube.local", roles: ["Video producer"], post: false },
+    { name: "Kevin", title: "Project manager", email: "kevin@redcube.local", roles: ["Project manager"], post: false },
   ];
-  const U: Record<string, string> = {};
+  await db.insert(groupMembers).values({ groupId: groupIds.post, userId: admin.id });
   for (const t of team) {
-    const [u] = await db.insert(users).values({ companyId: co.id, name: t.name, title: t.title, email: t.email, passwordHash: pw }).returning();
-    U[t.name] = u.id;
+    const [u] = await db.insert(users).values({ companyId: company.id, name: t.name, title: t.title, email: t.email, passwordHash: pw }).returning();
     await db.insert(userRoles).values(t.roles.map((r) => ({ userId: u.id, roleId: R[r] })));
+    await db.insert(groupMembers).values([{ groupId: groupIds.core, userId: u.id }, ...(t.post ? [{ groupId: groupIds.post, userId: u.id }] : [])]);
   }
-
-  const [core] = await db.insert(groups).values({ companyId: co.id, name: "Core team", description: "RedCube staff" }).returning();
-  const [post] = await db.insert(groups).values({ companyId: co.id, name: "Post team", description: "Editors and finishing" }).returning();
-  await db.insert(groupMembers).values([...Object.values(U).map((userId) => ({ groupId: core.id, userId })), { groupId: post.id, userId: U.Jonathan }, { groupId: post.id, userId: U.Brian }]);
-  await db.insert(groupRoles).values([{ groupId: post.id, roleId: R.Editor }]);
-
-  await db.insert(projectTypes).values(DEFAULT_PROJECT_TYPES.map((t, i) => ({ companyId: co.id, name: t.name, defaults: t.defaults, steps: BASE_STEPS, sortOrder: i })));
   console.log("Seeded RedCube Creative. Log in as brian@redcube.local / changeme");
   process.exit(0);
 }
